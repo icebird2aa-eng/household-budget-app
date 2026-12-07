@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2f6f62">
+  <title>ふたりの家計簿</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>ふたりの家計簿</h1>
+    <div class="header-actions">
+      <button type="button" class="icon-button" id="refresh" aria-label="最新の内容に更新" hidden>↻</button>
+      <button type="button" class="icon-button" id="open-settings" aria-label="設定">⚙</button>
+    </div>
+  </header>
+  <p class="sync-status" id="sync-status" aria-live="polite" hidden></p>
+
+  <nav class="month-nav" aria-label="表示する月">
+    <button type="button" id="prev-month" aria-label="前の月">‹</button>
+    <p class="month" id="month-label" aria-live="polite"></p>
+    <button type="button" id="next-month" aria-label="次の月">›</button>
+  </nav>
+  <p class="back-today" id="back-today-wrap" hidden>
+    <button type="button" class="link-button" id="back-today">今月に戻る</button>
+  </p>
+
+  <p class="banner" id="storage-warning" role="alert" hidden>
+    この端末のブラウザにデータを保存できません。入力内容は再読み込みすると消えます。
+  </p>
+
+  <main>
+    <section class="hero" aria-labelledby="remaining-label">
+      <p class="hero-label" id="remaining-label">今月あと使える金額</p>
+      <p class="hero-amount" id="remaining"></p>
+      <p class="hero-sub" id="per-day"></p>
+      <div class="meter" role="progressbar" aria-label="予算の使用率" aria-valuemin="0" aria-valuemax="100" id="meter">
+        <div class="meter-fill" id="meter-fill"></div>
+      </div>
+      <dl class="hero-stats">
+        <div><dt>予算</dt><dd id="budget"></dd></div>
+        <div><dt>使った額</dt><dd id="spent"></dd></div>
+      </dl>
+      <p class="hero-note" id="pending-note" hidden></p>
+    </section>
+
+    <section class="card pending-card" aria-labelledby="pending-title" id="pending-section" hidden>
+      <h2 id="pending-title">確認待ち <span class="count" id="pending-count"></span></h2>
+      <p class="card-help">メールから見つけた支出です。家計に入れるか選んでください。入れるまで予算には数えません。</p>
+      <ul class="pending-list" id="pending-list"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="members-title">
+      <h2 id="members-title">それぞれの支払い</h2>
+      <ul class="members" id="members"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="list-title">
+      <h2><span id="list-title">今月の支出</span> <span class="count" id="count"></span></h2>
+      <ul class="expenses" id="expenses"></ul>
+      <p class="empty" id="empty" hidden>まだ支出がありません。右下の「＋」から追加しましょう。</p>
+    </section>
+
+    <div class="footnote">
+      <p id="storage-note">試作版：データはこの端末のブラウザにだけ保存されます。</p>
+      <p id="local-tools">
+        <button type="button" class="link-button" id="clear-all">すべて消して始める</button>
+        <button type="button" class="link-button" id="reset">サンプルデータに戻す</button>
+      </p>
+    </div>
+  </main>
+
+  <button type="button" class="fab" id="open-form" aria-label="支出を追加">＋</button>
+
+  <dialog id="form-dialog" aria-labelledby="form-title">
+    <form id="expense-form" method="dialog" novalidate>
+      <h2 id="form-title">支出を追加</h2>
+      <p class="form-source" id="form-source" hidden></p>
+
+      <div class="field photo-field" id="photo-field">
+        <label class="photo-pick" id="photo-pick">
+          <input type="file" id="photo-input" accept="image/*">
+          <span>📷 レシートを撮る・選ぶ（任意）</span>
+        </label>
+        <div class="photo-preview" id="photo-preview" hidden>
+          <img id="photo-preview-img" alt="添付するレシートの写真">
+          <div class="photo-preview-actions">
+            <span id="photo-status">レシートを添付します</span>
+            <button type="button" class="link-button" id="photo-remove">写真を外す</button>
+          </div>
+        </div>
+        <span class="error" id="photo-error" role="alert" hidden></span>
+      </div>
+
+      <label class="field">
+        <span>金額</span>
+        <div class="amount-input">
+          <input id="amount" name="amount" type="text" inputmode="numeric" autocomplete="off" placeholder="0" required>
+          <span class="unit">円</span>
+        </div>
+        <span class="error" id="amount-error" hidden>金額を数字で入力してください（例：1200 / 1,200）</span>
+      </label>
+
+      <fieldset class="field">
+        <legend>払った人</legend>
+        <div class="segmented" id="payer-options"></div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>カテゴリ</legend>
+        <div class="chips" id="category-options"></div>
+      </fieldset>
+
+      <label class="field">
+        <span>日付</span>
+        <input id="date" name="date" type="date" required>
+        <span class="error" id="date-error" hidden>今日より先の日付は入力できません</span>
+      </label>
+
+      <label class="field">
+        <span>メモ（任意）</span>
+        <input id="memo" name="memo" type="text" maxlength="40" placeholder="例：スーパー">
+      </label>
+
+      <p class="error form-error" id="form-error" role="alert" hidden></p>
+
+      <div class="actions">
+        <button type="button" class="secondary" id="cancel">キャンセル</button>
+        <button type="submit" class="primary" id="submit-button">追加する</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form" method="dialog" novalidate>
+      <h2 id="settings-title">スプレッドシートとつなぐ</h2>
+      <p class="card-help">
+        つなぐと、支出と写真が Google スプレッドシートに保存され、ふたりのスマホで同じ内容が見られます。
+        メールから Claude が見つけた支出も「確認待ち」に届きます。
+      </p>
+      <p class="settings-state" id="settings-state"></p>
+
+      <label class="field">
+        <span>接続先 URL（Apps Script のウェブアプリ URL）</span>
+        <input id="remote-url" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
+      </label>
+      <label class="field">
+        <span>合言葉</span>
+        <input id="remote-token" type="password" autocomplete="off">
+      </label>
+      <p class="card-help" id="settings-migrate-note">
+        この端末に今あるデータ（サンプルを含む）は、スプレッドシートには移りません。
+      </p>
+
+      <p class="error form-error" id="settings-error" role="alert" hidden></p>
+
+      <div class="actions">
+        <button type="button" class="secondary" id="settings-cancel">閉じる</button>
+        <button type="submit" class="primary" id="settings-save">つなぐ</button>
+      </div>
+      <p class="settings-disconnect" id="settings-disconnect-wrap" hidden>
+        <button type="button" class="link-button danger" id="settings-disconnect">つなぐのをやめて、この端末だけで使う</button>
+      </p>
+    </form>
+  </dialog>
+
+  <dialog id="photo-viewer" class="viewer" aria-label="レシートの写真">
+    <form method="dialog">
+      <img id="viewer-img" alt="">
+      <p class="viewer-caption" id="viewer-caption"></p>
+      <button type="submit" class="secondary viewer-close">閉じる</button>
+    </form>
+  </dialog>
+
+  <script src="budget.js"></script>
+  <script src="photos.js"></script>
+  <script src="remote.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
