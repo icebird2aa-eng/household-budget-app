@@ -440,17 +440,26 @@
         const skip = li.querySelector('.skip');
         skip.addEventListener('click', async () => {
           if (!confirm(`「${label}」${B.formatYen(e.amount)} を家計に入れませんか？`)) return;
-          skip.disabled = true;
+          // スプレッドシートの返事は数秒かかることがあるので、画面は先に変える。
+          // 保存できなかったら元に戻して知らせる。
+          setStatusOnScreen(e.id, 'excluded');
+          render();
           try {
             await store().update(e.id, { status: 'excluded' });
           } catch (err) {
-            alert(err.message);
+            setStatusOnScreen(e.id, e.status);
+            alert(`「${label}」を「入れない」にできませんでした：${err.message}`);
           }
           render();
         });
         return li;
       })
     );
+  }
+
+  // 画面上の支出の状態だけを変える（保存はしない）
+  function setStatusOnScreen(id, status) {
+    expenses = expenses.map((x) => (x.id === id ? Object.assign({}, x, { status }) : x));
   }
 
   function showMonth(date) {
@@ -543,6 +552,8 @@
 
   function updateSubmitState() {
     submitButton.disabled = photoBusy || saving;
+    if (saving) submitButton.textContent = '保存中…';
+    else submitButton.textContent = reviewing ? '家計に入れる' : '追加する';
   }
 
   $('photo-input').addEventListener('change', async () => {
@@ -671,7 +682,7 @@
           // 先に追加し、同じ ID で送り直しても二重にならないようにする。
           const owner = form.elements.splitOwner.value;
           const what = fields.memo || fields.category;
-          await store().add({
+          const personalRow = {
             id: draftId,
             date: fields.date,
             payer: owner,
@@ -679,11 +690,18 @@
             amount: split.personal,
             memo: `私費（${memberName(owner)}）：${what}`.slice(0, 100),
             status: 'excluded',
-          }, null);
+          };
           fields.amount = split.household;
           fields.memo = `${what}（私費${B.formatYen(split.personal)}を除く）`.slice(0, 100);
+          // 2つを同時に送って待ち時間を短くする。どちらも送り直して二重にならない
+          // （追加は同じ ID、更新は同じ内容）ので、片方だけ失敗しても、もう一度押せばそろう。
+          await Promise.all([
+            store().add(personalRow, null),
+            store().update(reviewing.id, Object.assign({ status: 'confirmed' }, fields)),
+          ]);
+        } else {
+          await store().update(reviewing.id, Object.assign({ status: 'confirmed' }, fields));
         }
-        await store().update(reviewing.id, Object.assign({ status: 'confirmed' }, fields));
       } else {
         const expense = Object.assign({ id: draftId }, fields);
         await store().add(expense, pendingPhoto);
