@@ -312,3 +312,12 @@ dialog h2 { margin: 0 0 16px; font-size: 1.1rem; }
 .settings-disconnect { text-align: center; margin: 16px 0 0; font-size: 0.85rem; }
 .link-button.danger { color: var(--danger); }
 #settings-dialog .card-help { margin: 0 0 16px; }
+
+/* 確認待ちを家計と私費に分ける */
+.split-field { background: var(--primary-soft); border-radius: 12px; padding: 12px; gap: 10px; }
+.split-row { display: grid; gap: 6px; }
+.split-row > span:first-child, .split-owner-label { font-size: 0.85rem; color: var(--muted); }
+.split-owner { display: grid; gap: 6px; }
+.amount-input.small input { font-size: 1.2rem; }
+.split-note { margin: 0; font-size: 0.9rem; font-weight: 600; }
+.split-field > .error { color: var(--danger); font-size: 0.8rem; margin: 0; }

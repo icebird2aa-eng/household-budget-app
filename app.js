@@ -110,7 +110,8 @@
           throw new Error('写真を保存できませんでした。「写真を外す」で写真なしにするか、空き容量を確認してもう一度お試しください。');
         }
       }
-      if (!mutate((list) => list.concat(expense))) {
+      // 同じ ID がすでにあれば追加しない（送り直しで二重にならないように）
+      if (!mutate((list) => (list.some((x) => x.id === expense.id) ? list : list.concat(expense)))) {
         if (expense.photoId) P.remove(expense.photoId).catch(() => {});
         throw new Error(SAVE_FAILED);
       }
@@ -480,7 +481,40 @@
   function buildOptions() {
     $('payer-options').replaceChildren(...B.MEMBERS.map((m, i) => radio('payer', m.id, m.name, i === 0)));
     $('category-options').replaceChildren(...B.CATEGORIES.map((c, i) => radio('category', c, c, i === 0)));
+    $('split-owner-options').replaceChildren(...B.MEMBERS.map((m, i) => radio('splitOwner', m.id, m.name, i === 0)));
   }
+
+  // ---- 確認待ちを「家計」と「私費」に分ける ----
+  // 合計は金額欄、私費は「うち私費」欄。家計に入れるのはその差額。
+  function readSplit() {
+    const total = B.parseAmount($('amount').value);
+    if (total === null) return { total: null };
+    return Object.assign({ total }, B.splitPersonal(total, $('split-amount').value));
+  }
+
+  function updateSplitNote() {
+    if (!reviewing) return;
+    const s = readSplit();
+    const hasPersonal = s.total !== null && !s.error && s.personal > 0;
+    $('split-owner-wrap').hidden = !hasPersonal;
+    $('split-error').hidden = true;
+    if (s.total === null) {
+      $('split-note').textContent = '';
+    } else if (s.error) {
+      $('split-note').textContent = '';
+    } else if (hasPersonal) {
+      $('split-note').textContent = `家計に入れるのは ${B.formatYen(s.household)}（私費 ${B.formatYen(s.personal)} は数えません）`;
+    } else {
+      $('split-note').textContent = `${B.formatYen(s.total)} をすべて家計に入れます`;
+    }
+  }
+
+  $('amount').addEventListener('input', updateSplitNote);
+  $('split-amount').addEventListener('input', updateSplitNote);
+  // 払った人を選ぶと、誰の私費かも同じ人に合わせる（あとから変えられる）
+  $('payer-options').addEventListener('change', () => {
+    if (reviewing) form.elements.splitOwner.value = form.elements.payer.value;
+  });
 
   let lastPayer = B.MEMBERS[0].id;
 
@@ -562,6 +596,9 @@
     $('form-title').textContent = reviewing ? '確認して家計に入れる' : '支出を追加';
     submitButton.textContent = reviewing ? '家計に入れる' : '追加する';
     $('form-source').hidden = !reviewing;
+    $('split-field').hidden = !reviewing;
+    $('split-owner-wrap').hidden = true;
+    $('split-note').textContent = '';
 
     if (reviewing) {
       $('form-source').textContent = `${SOURCE_LABEL[reviewing.source] || 'メール'}から見つけた支出です。内容を直してから入れられます。`;
@@ -570,6 +607,8 @@
       form.elements.category.value = B.CATEGORIES.includes(reviewing.category) ? reviewing.category : 'その他';
       $('date').value = reviewing.date;
       $('memo').value = reviewing.memo || '';
+      form.elements.splitOwner.value = form.elements.payer.value;
+      updateSplitNote();
     } else {
       form.elements.payer.value = lastPayer;
       // 過去の月を見ているときは、その月の末日を初期値にする
@@ -600,6 +639,20 @@
     if (amount === null) { $('amount').focus(); return; }
     if (!dateOk) { $('date').focus(); return; }
 
+    // 承認のときだけ、私費の分を分ける
+    let split = { household: amount, personal: 0 };
+    if (reviewing) {
+      split = B.splitPersonal(amount, $('split-amount').value);
+      if (split.error) {
+        $('split-error').textContent = split.error === 'all'
+          ? '全部が私費なら、キャンセルして「入れない」を選んでください'
+          : '私費の金額を数字で入力してください（無ければ空のまま）';
+        $('split-error').hidden = false;
+        $('split-amount').focus();
+        return;
+      }
+    }
+
     const payer = form.elements.payer.value;
     const fields = {
       date,
@@ -613,6 +666,23 @@
     updateSubmitState();
     try {
       if (reviewing) {
+        if (split.personal > 0) {
+          // 私費の分は記録として「除外」の行で残す（予算には数えない）。
+          // 先に追加し、同じ ID で送り直しても二重にならないようにする。
+          const owner = form.elements.splitOwner.value;
+          const what = fields.memo || fields.category;
+          await store().add({
+            id: draftId,
+            date: fields.date,
+            payer: owner,
+            category: fields.category,
+            amount: split.personal,
+            memo: `私費（${memberName(owner)}）：${what}`.slice(0, 100),
+            status: 'excluded',
+          }, null);
+          fields.amount = split.household;
+          fields.memo = `${what}（私費${B.formatYen(split.personal)}を除く）`.slice(0, 100);
+        }
         await store().update(reviewing.id, Object.assign({ status: 'confirmed' }, fields));
       } else {
         const expense = Object.assign({ id: draftId }, fields);

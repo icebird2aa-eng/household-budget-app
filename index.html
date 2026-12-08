@@ -102,6 +102,22 @@
         <span class="error" id="amount-error" hidden>金額を数字で入力してください（例：1200 / 1,200）</span>
       </label>
 
+      <div class="field split-field" id="split-field" hidden>
+        <label class="split-row" for="split-amount">
+          <span>うち私費（家計に入れない分）</span>
+          <span class="amount-input small">
+            <input id="split-amount" type="text" inputmode="numeric" autocomplete="off" placeholder="0">
+            <span class="unit">円</span>
+          </span>
+        </label>
+        <div class="split-owner" id="split-owner-wrap" hidden>
+          <span class="split-owner-label">誰の私費</span>
+          <div class="segmented" id="split-owner-options"></div>
+        </div>
+        <p class="split-note" id="split-note" aria-live="polite"></p>
+        <span class="error" id="split-error" hidden></span>
+      </div>
+
       <fieldset class="field">
         <legend>払った人</legend>
         <div class="segmented" id="payer-options"></div>

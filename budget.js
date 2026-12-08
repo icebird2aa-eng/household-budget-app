@@ -105,6 +105,19 @@
     return n;
   }
 
+  // 確認待ちの支出を「家計」と「私費」に分ける。
+  // total は支出全体の金額、personalInput は「うち私費」欄の文字列（空なら全部家計）。
+  // 返り値 { household, personal }。私費が読めないときは { error: 'invalid' }、
+  // 全額（以上）が私費なら { error: 'all' }（その場合は「入れない」を選んでもらう）。
+  function splitPersonal(total, personalInput) {
+    const raw = typeof personalInput === 'string' ? personalInput.trim() : '';
+    if (raw === '' || /^[0０]+$/.test(raw)) return { household: total, personal: 0 };
+    const personal = parseAmount(raw);
+    if (personal === null) return { error: 'invalid' };
+    if (personal >= total) return { error: 'all' };
+    return { household: total - personal, personal };
+  }
+
   function formatYen(n) {
     const sign = n < 0 ? '-' : '';
     return `${sign}${Math.abs(n).toLocaleString('ja-JP')}円`;
@@ -154,6 +167,7 @@
     summarize,
     addMonths,
     parseAmount,
+    splitPersonal,
     formatYen,
     sampleExpenses,
   };
