@@ -336,6 +336,7 @@
     }
 
     renderPending(pending);
+    renderPersonal(which);
 
     $('members').replaceChildren(
       ...s.byMember.map((m) => {
@@ -411,6 +412,34 @@
       render();
     });
     return li;
+  }
+
+  function renderPersonal(which) {
+    const p = B.personalInMonth(expenses, B.MEMBERS, viewMonth);
+    $('personal-section').hidden = p.items.length === 0;
+    if (!p.items.length) return;
+    $('personal-title').textContent = `${which}の私費`;
+    $('personal-count').textContent = `${p.items.length}件`;
+    $('personal-members').replaceChildren(
+      ...p.byMember.map((m) => {
+        const li = document.createElement('li');
+        li.innerHTML = '<div class="name"></div><div class="amount"></div>';
+        li.querySelector('.name').textContent = `${m.name}の私費`;
+        li.querySelector('.amount').textContent = B.formatYen(m.total);
+        return li;
+      })
+    );
+    $('personal-list').replaceChildren(
+      ...p.items.map((e) => {
+        const li = document.createElement('li');
+        li.className = 'expense';
+        li.innerHTML = '<div class="info"><div class="title"></div><div class="meta"></div></div><div class="amount"></div>';
+        li.querySelector('.title').textContent = e.memo || e.category;
+        li.querySelector('.meta').textContent = `${formatDay(e.date)}・${e.category}・${memberName(e.payer)}`;
+        li.querySelector('.amount').textContent = B.formatYen(e.amount);
+        return li;
+      })
+    );
   }
 
   function renderPending(pending) {

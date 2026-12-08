@@ -118,6 +118,28 @@
     return { household: total - personal, personal };
   }
 
+  // 私費の記録：確認待ちを分けたときに「除外」で残した行（メモが「私費（名前）：」で始まる）
+  const PERSONAL_PREFIX = /^私費（[^）]*）：/;
+
+  function isPersonal(e) {
+    return e.status === 'excluded' && PERSONAL_PREFIX.test(e.memo || '');
+  }
+
+  // その月の私費。人ごとの合計と、一覧（新しい順・メモの「私費（名前）：」は外す）
+  function personalInMonth(expenses, members, viewDate) {
+    const key = monthKey(viewDate);
+    const items = expenses
+      .filter((e) => isPersonal(e) && e.date.slice(0, 7) === key)
+      .map((e) => Object.assign({}, e, { memo: e.memo.replace(PERSONAL_PREFIX, '') }))
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const byMember = members.map((m) => ({
+      id: m.id,
+      name: m.name,
+      total: items.filter((e) => e.payer === m.id).reduce((sum, e) => sum + e.amount, 0),
+    }));
+    return { items, byMember, total: items.reduce((sum, e) => sum + e.amount, 0) };
+  }
+
   function formatYen(n) {
     const sign = n < 0 ? '-' : '';
     return `${sign}${Math.abs(n).toLocaleString('ja-JP')}円`;
@@ -168,6 +190,8 @@
     addMonths,
     parseAmount,
     splitPersonal,
+    isPersonal,
+    personalInMonth,
     formatYen,
     sampleExpenses,
   };

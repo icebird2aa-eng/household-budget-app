@@ -321,3 +321,6 @@ dialog h2 { margin: 0 0 16px; font-size: 1.1rem; }
 .amount-input.small input { font-size: 1.2rem; }
 .split-note { margin: 0; font-size: 0.9rem; font-weight: 600; }
 .split-field > .error { color: var(--danger); font-size: 0.8rem; margin: 0; }
+
+/* 私費（見るだけ） */
+.personal-list { margin-top: 12px; }
